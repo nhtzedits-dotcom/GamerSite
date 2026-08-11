@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hollow Knight: Crimson Arena</title>
+    <!-- Tailwind CSS para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts para tipografia gótica/mística -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Metamorphic&family=Norse&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Cinzel', serif;
+            background-color: #080c10;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        
+        /* Efeito de vinheta e poeira flutuante para atmosfera do jogo */
+        .vignette {
+            box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.85);
+            pointer-events: none;
+        }
+
+        /* Estilo para simular o estilo de arte sombrio do Hollow Knight */
+        .hk-panel {
+            background: rgba(10, 15, 23, 0.85);
+            border: 2px solid #3a4754;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+
+        .hk-button {
+            background: linear-gradient(180deg, #1b2430 0%, #0d131a 100%);
+            border: 1px solid #526375;
+            transition: all 0.2s ease;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .hk-button:hover {
+            border-color: #9ab3cd;
+            box-shadow: 0 0 12px rgba(154, 179, 205, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .hk-button:active {
+            transform: translateY(1px);
+        }
+
+        /* Animação de pulsar da névoa de infecção */
+        @keyframes pulse-infection {
+            0%, 100% { opacity: 0.15; }
+            50% { opacity: 0.35; }
+        }
+        .infection-overlay {
+            animation: pulse-infection 4s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        /* Estilização da barra de vida (Máscaras) */
+        .mask {
+            filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.6));
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .mask.broken {
+            filter: drop-shadow(0 0 2px rgba(255, 0, 0, 0.4)) grayscale(100%);
+            transform: scale(0.8) rotate(-15deg);
+            opacity: 0.3;
+        }
+
+        /* Estilo da barra de Alma */
+        .soul-vessel {
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8), 0 0 8px rgba(255, 255, 255, 0.1);
+        }
+
+        .soul-fluid {
+            background: linear-gradient(90deg, #ffffff 0%, #cfebff 50%, #ffffff 100%);
+            box-shadow: 0 0 15px #ffffff, 0 0 30px #a4dcff;
+            transition: height 0.3s ease;
+        }
+    </style>
+</head>
+<body class="w-full h-screen flex flex-col items-center justify-center relative select-none">
+
+    <!-- Fundo de Partículas de Ambiente (Canvas exclusivo para poeira) -->
+    <canvas id="ambientCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Overlay de infecção para as fases avançadas -->
+    <div id="infectionOverlay" class="absolute inset-0 bg-amber-600 opacity-0 infection-overlay z-10 transition-opacity duration-1000"></div>
+
+    <!-- Vinheta de atmosfera -->
+    <div class="absolute inset-0 w-full h-full vignette z-20 pointer-events-none"></div>
+
+    <!-- TELA INICIAL -->
+    <div id="menuScreen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 px-4">
+        <div class="mb-6 scale-75 md:scale-100 opacity-90 transition-transform duration-500 hover:scale-105">
+            <svg width="220" height="150" viewBox="0 0 220 150" fill="none" class="mx-auto filter drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]">
+                <!-- Chifres do Knight -->
+                <path d="M70 100 C70 40, 40 10, 20 20 C40 40, 50 60, 60 100 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="3"/>
+                <path d="M150 100 C150 40, 180 10, 200 20 C180 40, 170 60, 160 100 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="3"/>
+                <!-- Cabeça -->
+                <path d="M50 100 C50 60, 170 60, 170 100 C170 135, 50 135, 50 100 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="3"/>
+                <!-- Olhos -->
+                <ellipse cx="90" cy="102" rx="14" ry="22" fill="#090d16" transform="rotate(-5, 90, 102)"/>
+                <ellipse cx="130" cy="102" rx="14" ry="22" fill="#090d16" transform="rotate(5, 130, 102)"/>
+            </svg>
+        </div>
+
+        <h1 class="text-4xl md:text-6xl text-center text-slate-100 tracking-widest font-bold mb-2 drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] uppercase">
+            Hollow Knight
+        </h1>
+        <p class="text-xs md:text-sm text-cyan-400 tracking-[0.3em] uppercase mb-8 font-light">Arena das Sombras</p>
+
+        <div class="hk-panel p-6 md:p-8 max-w-lg w-full flex flex-col gap-5 text-center">
+            <p class="text-slate-300 text-sm leading-relaxed mb-2">
+                Empunhe o seu ferrão sagrado e defenda as ruínas de Hallownest. Conquiste as seis salas lendárias e confronte o brilho devastador da Radiância no final de sua jornada.
+            </p>
+
+            <button onclick="startGame()" class="hk-button py-4 px-8 text-xl text-slate-100 rounded tracking-wider uppercase font-bold">
+                Descer ao Abismo
+            </button>
+
+            <!-- Como Jogar -->
+            <div class="mt-4 border-t border-slate-800 pt-4 text-left">
+                <h3 class="text-xs text-slate-400 tracking-wider font-bold mb-2 uppercase">Comandos de Teclado:</h3>
+                <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                    <div><span class="text-cyan-400 font-bold">Mover:</span> <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">A</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">D</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">←</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">→</kbd></div>
+                    <div><span class="text-cyan-400 font-bold">Pular:</span> <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">W</kbd>, <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">↑</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">Espaço</kbd></div>
+                    <div><span class="text-cyan-400 font-bold">Atacar:</span> <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">J</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">Z</kbd></div>
+                    <div><span class="text-cyan-400 font-bold">Curar:</span> <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">L</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-900 border border-slate-700 rounded shadow">X</kbd> (Requer Alma)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA DE TRANSIÇÃO (NOME DA SALA) -->
+    <div id="transitionScreen" class="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black transition-opacity duration-1000 opacity-0 pointer-events-none">
+        <span id="transRoomNum" class="text-xs md:text-sm text-cyan-400 tracking-[0.4em] uppercase mb-2">Sala 1</span>
+        <h2 id="transRoomName" class="text-3xl md:text-5xl text-slate-100 tracking-wider font-bold mb-4 uppercase drop-shadow-md">Caminhos Esquecidos</h2>
+        <div class="w-24 h-0.5 bg-gradient-to-r from-transparent via-slate-400 to-transparent"></div>
+    </div>
+
+    <!-- TELA DE FIM DE JOGO (VITÓRIA/DERROTA) -->
+    <div id="endScreen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/95 px-4 hidden">
+        <div class="hk-panel p-8 max-w-md w-full text-center flex flex-col items-center gap-6">
+            <h2 id="endTitle" class="text-3xl md:text-4xl text-slate-100 tracking-widest font-bold uppercase drop-shadow-[0_2px_10px_rgba(255,255,255,0.1)]">
+                Alma Despedaçada
+            </h2>
+            <p id="endSubtitle" class="text-slate-400 text-sm leading-relaxed">
+                Você sucumbiu à infecção profunda que assola Hallownest...
+            </p>
+            
+            <div id="statPanel" class="w-full bg-slate-900/50 rounded border border-slate-800 p-4 text-left flex flex-col gap-2 text-sm text-slate-300">
+                <div class="flex justify-between">
+                    <span>Fase Atingida:</span>
+                    <span id="statPhase" class="font-bold text-cyan-400">Sala 1</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Inimigos Expurgados:</span>
+                    <span id="statKills" class="font-bold text-amber-500">0</span>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="hk-button w-full py-3 text-lg text-slate-100 rounded tracking-wider uppercase font-bold">
+                Tentar Novamente
+            </button>
+            <button onclick="backToMenu()" class="text-xs text-slate-500 hover:text-slate-300 uppercase tracking-widest transition-colors">
+                Voltar ao Menu
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD SUPERIOR (VIDAS E INFORMAÇÕES) -->
+    <div id="hud" class="absolute top-4 left-4 right-4 z-30 flex justify-between items-start pointer-events-none opacity-0 transition-opacity duration-500">
+        <!-- Bloco de Vida (Máscaras) e Alma -->
+        <div class="flex items-center gap-3">
+            <!-- Recipiente de Alma -->
+            <div class="w-14 h-14 rounded-full bg-slate-950 border-2 border-slate-600 relative overflow-hidden soul-vessel flex items-center justify-center">
+                <!-- Alma líquida -->
+                <div id="soulFluid" class="absolute bottom-0 left-0 right-0 w-full h-0 soul-fluid"></div>
+                <!-- Detalhes do recipiente (Face mística vazada) -->
+                <svg width="40" height="40" viewBox="0 0 100 100" fill="none" class="absolute z-10 opacity-70">
+                    <circle cx="50" cy="50" r="45" stroke="#334155" stroke-width="4"/>
+                    <path d="M35 40 Q40 50, 45 60 Q35 70, 30 60 Z" fill="#090d16" />
+                    <path d="M65 40 Q60 50, 55 60 Q65 70, 70 60 Z" fill="#090d16" />
+                </svg>
+            </div>
+
+            <!-- Grupo de Máscaras -->
+            <div class="flex flex-col gap-1">
+                <div class="text-[9px] text-slate-500 tracking-wider uppercase font-bold">MÁSCARAS</div>
+                <div id="masksContainer" class="flex gap-1.5">
+                    <!-- Geradas dinamicamente por JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra de Vida do Chefe: A Radiância -->
+        <div id="bossHealthContainer" class="hidden flex-col items-center max-w-xs w-full bg-slate-950/80 border border-amber-600 rounded p-2 text-center pointer-events-none">
+            <div class="text-[10px] text-amber-400 tracking-widest font-bold uppercase mb-1">A Radiância</div>
+            <div class="w-full h-2.5 bg-slate-900 border border-slate-700 rounded-full overflow-hidden">
+                <div id="bossHealthBar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 w-full transition-all duration-150 shadow-[0_0_8px_#f59e0b]"></div>
+            </div>
+        </div>
+
+        <!-- Indicador da Fase e Inimigos Restantes -->
+        <div id="roomIndicators" class="flex flex-col items-end gap-1 text-right">
+            <div id="hudPhaseName" class="text-sm md:text-base text-slate-100 tracking-widest uppercase font-bold drop-shadow-md">
+                Caminhos Esquecidos
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-400 tracking-widest uppercase">Restam na Sala:</span>
+                <span id="hudEnemyCount" class="text-lg md:text-xl text-cyan-400 font-black tracking-wider">10</span>
+            </div>
+            <!-- Barra de Progresso de Inimigos Restantes -->
+            <div class="w-32 md:w-44 h-1 bg-slate-950/80 border border-slate-800 rounded-full overflow-hidden">
+                <div id="progressBar" class="h-full bg-cyan-500 w-full transition-all duration-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ÁREA PRINCIPAL DO JOGO -->
+    <div id="gameContainer" class="relative w-full max-w-5xl h-[80vh] md:h-[70vh] bg-[#0c121b] border-2 border-slate-800 rounded shadow-2xl overflow-hidden hidden">
+        <!-- Canvas do Jogo -->
+        <canvas id="gameCanvas" class="w-full h-full block"></canvas>
+
+        <!-- CONTROLES MOBILE -->
+        <div id="mobileControls" class="absolute inset-x-0 bottom-4 z-30 px-6 flex justify-between items-end pointer-events-auto md:hidden hidden">
+            <!-- Direcionais -->
+            <div class="flex gap-4">
+                <button id="btnLeft" class="w-16 h-16 rounded-full bg-slate-950/70 border-2 border-slate-600 text-white flex items-center justify-center active:scale-95 active:bg-slate-900 transition-transform">
+                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <button id="btnRight" class="w-16 h-16 rounded-full bg-slate-950/70 border-2 border-slate-600 text-white flex items-center justify-center active:scale-95 active:bg-slate-900 transition-transform">
+                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="flex gap-4 items-center">
+                <!-- Curar (Foco) -->
+                <button id="btnHeal" class="w-14 h-14 rounded-full bg-amber-950/70 border-2 border-amber-600 text-amber-300 flex flex-col items-center justify-center active:scale-95 transition-transform text-[9px] font-bold">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                    CURAR
+                </button>
+                <div class="flex flex-col gap-3">
+                    <!-- Pular -->
+                    <button id="btnJump" class="w-16 h-16 rounded-full bg-slate-950/70 border-2 border-slate-600 text-white flex items-center justify-center active:scale-95 active:bg-slate-900 transition-transform font-bold text-sm">
+                        PULO
+                    </button>
+                    <!-- Atacar -->
+                    <button id="btnAttack" class="w-20 h-20 rounded-full bg-cyan-950/70 border-3 border-cyan-500 text-cyan-200 flex items-center justify-center active:scale-95 active:bg-cyan-900 transition-transform font-bold text-lg shadow-[0_0_15px_rgba(6,182,212,0.3)]">
+                        GOLPE
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicador de Carregamento de Cura (Foco de Alma) -->
+        <div id="healChargeBar" class="absolute left-1/2 bottom-24 -translate-x-1/2 w-28 bg-black/80 border border-slate-700 h-2 rounded overflow-hidden opacity-0 transition-opacity">
+            <div id="healChargeProgress" class="h-full bg-white w-0 shadow-[0_0_10px_#fff]"></div>
+        </div>
+    </div>
+
+    <!-- NOTIFICAÇÃO DO SISTEMA DE TEXTO -->
+    <div id="systemToast" class="absolute bottom-6 bg-slate-950/90 border border-slate-700 rounded py-2 px-4 text-xs text-slate-300 pointer-events-none opacity-0 transition-opacity z-50"></div>
+
+    <!-- JAVASCRIPT LÓGICA DO JOGO -->
+    <script>
+        const AudioFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playHit() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            },
+            playAttack() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            },
+            playHurt() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(90, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            },
+            playHeal() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(660, this.ctx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.45);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.45);
+            },
+            playSpawn() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, this.ctx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            },
+            playPhase() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(110, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(330, this.ctx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.8);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.8);
+            },
+            playHornetShaw() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(640, this.ctx.currentTime + 0.35);
+                gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.4);
+            },
+            playHornetGitGud() {
+                this.init();
+                // Primeiro tom rápido
+                const osc1 = this.ctx.createOscillator();
+                const gain1 = this.ctx.createGain();
+                osc1.type = 'triangle';
+                osc1.frequency.setValueAtTime(440, this.ctx.currentTime);
+                osc1.frequency.setValueAtTime(550, this.ctx.currentTime + 0.1);
+                gain1.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain1.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc1.connect(gain1);
+                gain1.connect(this.ctx.destination);
+                osc1.start();
+                osc1.stop(this.ctx.currentTime + 0.3);
+            }
+        };
+
+        const ambientCanvas = document.getElementById('ambientCanvas');
+        const ambientCtx = ambientCanvas.getContext('2d');
+        let dustParticles = [];
+
+        function resizeAmbientCanvas() {
+            ambientCanvas.width = window.innerWidth;
+            ambientCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeAmbientCanvas);
+        resizeAmbientCanvas();
+
+        class Dust {
+            constructor() {
+                this.x = Math.random() * ambientCanvas.width;
+                this.y = Math.random() * ambientCanvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.speedX = Math.random() * 0.4 - 0.2;
+                this.speedY = -(Math.random() * 0.3 + 0.1);
+                this.alpha = Math.random() * 0.5 + 0.1;
+                this.fade = Math.random() * 0.005 + 0.002;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.y < -10) {
+                    this.y = ambientCanvas.height + 10;
+                    this.x = Math.random() * ambientCanvas.width;
+                }
+            }
+            draw() {
+                ambientCtx.save();
+                ambientCtx.globalAlpha = this.alpha;
+                ambientCtx.fillStyle = '#a5b4fc';
+                ambientCtx.beginPath();
+                ambientCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ambientCtx.fill();
+                ambientCtx.restore();
+            }
+        }
+
+        for (let i = 0; i < 40; i++) {
+            dustParticles.push(new Dust());
+        }
+
+        function animateAmbient() {
+            ambientCtx.clearRect(0, 0, ambientCanvas.width, ambientCanvas.height);
+            dustParticles.forEach(d => {
+                d.update();
+                d.draw();
+            });
+            requestAnimationFrame(animateAmbient);
+        }
+        animateAmbient();
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const phases = [
+            {
+                number: 1,
+                name: "Caminhos Esquecidos",
+                accent: "#3a4754",
+                groundColor: "#1e293b",
+                skyColor: "#0f172a",
+                infectionRate: 0.0,
+                enemySpeedMultiplier: 0.9,
+                enemyHealth: 1,
+                spawnRate: 2600,
+                description: "Antigos caminhos rochosos. Inimigos lentos."
+            },
+            {
+                number: 2,
+                name: "Caminho Verde",
+                accent: "#22c55e",
+                groundColor: "#064e3b",
+                skyColor: "#022c22",
+                infectionRate: 0.1,
+                enemySpeedMultiplier: 1.1,
+                enemyHealth: 1,
+                spawnRate: 2400,
+                description: "Vegetação misteriosa. Inimigos ligeiramente mais rápidos."
+            },
+            {
+                number: 3,
+                name: "Caverna Fúngica",
+                accent: "#10b981",
+                groundColor: "#115e59",
+                skyColor: "#042f2e",
+                infectionRate: 0.25,
+                enemySpeedMultiplier: 1.25,
+                enemyHealth: 2,
+                spawnRate: 2100,
+                description: "Vespas e cogumelos venenosos. Mais resistentes."
+            },
+            {
+                number: 4,
+                name: "Cidade das Lágrimas",
+                accent: "#38bdf8",
+                groundColor: "#1e1b4b",
+                skyColor: "#0f172a",
+                infectionRate: 0.35,
+                enemySpeedMultiplier: 1.4,
+                enemyHealth: 2,
+                spawnRate: 1950,
+                description: "A chuva eterna abriga inimigos velozes. Hornet lhe aguarda aqui."
+            },
+            {
+                number: 5,
+                name: "Ninho Profundo",
+                accent: "#ea580c",
+                groundColor: "#451a03",
+                skyColor: "#1c1917",
+                infectionRate: 0.55,
+                enemySpeedMultiplier: 1.55,
+                enemyHealth: 2,
+                spawnRate: 1750,
+                description: "A escuridão esconde aranhas traiçoeiras."
+            },
+            {
+                number: 6,
+                name: "Templo do Ovo Negro",
+                accent: "#f59e0b",
+                groundColor: "#1c1917",
+                skyColor: "#0c0a09",
+                infectionRate: 0.8,
+                isBossPhase: true,
+                bossHealth: 20,
+                description: "Confronte A Radiância. Hornet lhe ajudará segurando o inimigo!"
+            }
+        ];
+
+        let currentPhaseIdx = 0;
+        let gameActive = false;
+        let enemiesDefeatedInRoom = 0;
+        let totalEnemiesSpawnedInRoom = 0;
+        const TARGET_ENEMIES_PER_ROOM = 10;
+        let spawnIntervalId = null;
+        let phaseFrameCount = 0;
+
+        let boss = {
+            active: false,
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            vx: 2,
+            vy: 0,
+            health: 20,
+            maxHealth: 20,
+            attackTimer: 0,
+            bobTimer: 0,
+            damageCooldown: 0,
+            state: 'floating', // 'floating', 'descended', 'pinned'
+            stateTimer: 300,
+            baseY: 100
+        };
+        let bossProjectiles = [];
+
+        // Estado da Hornet
+        let hornet = {
+            active: false,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            width: 32,
+            height: 46,
+            state: 'none', // 'p4_enter', 'p4_greet', 'p4_exit', 'boss_strike', 'boss_holding', 'boss_exit'
+            timer: 0,
+            facing: 'left',
+            speech: '',
+            speechTimer: 0
+        };
+        let hornetPhase4Triggered = false;
+        let hornetBossTimer = 900; // Começa a contar na luta do chefe (~15 segundos)
+
+        let player = {
+            x: 100,
+            y: 0,
+            width: 32,
+            height: 48,
+            vx: 0,
+            vy: 0,
+            speed: 5.5,
+            jumpStrength: 13,
+            grounded: false,
+            facing: 'right',
+            health: 5,
+            maxHealth: 5,
+            soul: 0,
+            maxSoul: 100,
+            isAttacking: false,
+            attackTimer: 0,
+            attackCooldown: 0,
+            isInvulnerable: false,
+            invulnTimer: 0,
+            isHealing: false,
+            healTimer: 0,
+            healCost: 33,
+        };
+
+        let enemies = [];
+        let particles = [];
+        let slashEffects = [];
+
+        let keys = {};
+        let touchLeft = false;
+        let touchRight = false;
+
+        window.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            AudioFX.init();
+            if (["space", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        function checkTouchDevice() {
+            if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+                document.getElementById('mobileControls').classList.remove('hidden');
+            }
+        }
+
+        const btnLeft = document.getElementById('btnLeft');
+        const btnRight = document.getElementById('btnRight');
+        const btnJump = document.getElementById('btnJump');
+        const btnAttack = document.getElementById('btnAttack');
+        const btnHeal = document.getElementById('btnHeal');
+
+        // Suporte de toques fluidos
+        function bindTouch(element, startFn, endFn) {
+            element.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                AudioFX.init();
+                startFn();
+            }, { passive: false });
+            
+            element.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                endFn();
+            }, { passive: false });
+        }
+
+        bindTouch(btnLeft, () => { touchLeft = true; player.facing = 'left'; }, () => { touchLeft = false; });
+        bindTouch(btnRight, () => { touchRight = true; player.facing = 'right'; }, () => { touchRight = false; });
+        
+        bindTouch(btnJump, () => {
+            if (player.grounded) {
+                player.vy = -player.jumpStrength;
+                player.grounded = false;
+                createPuff(player.x + player.width/2, player.y + player.height, '#e2e8f0', 8);
+            }
+        }, () => {});
+
+        bindTouch(btnAttack, () => { triggerAttack(); }, () => {});
+
+        btnHeal.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            AudioFX.init();
+            if (player.soul >= player.healCost && player.health < player.maxHealth) {
+                player.isHealing = true;
+                player.healTimer = 0;
+            } else if (player.health === player.maxHealth) {
+                showToast("Suas máscaras já estão intactas!");
+            } else {
+                showToast("Falta de alma para curar!");
+            }
+        }, { passive: false });
+
+        btnHeal.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            player.isHealing = false;
+            document.getElementById('healChargeBar').classList.add('opacity-0');
+        }, { passive: false });
+
+        function resizeGameCanvas() {
+            const container = document.getElementById('gameContainer');
+            if (!container.classList.contains('hidden')) {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+            }
+        }
+        window.addEventListener('resize', resizeGameCanvas);
+
+        function startGame() {
+            AudioFX.init();
+
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('endScreen').classList.add('hidden');
+            
+            document.getElementById('hud').classList.remove('opacity-0');
+            const container = document.getElementById('gameContainer');
+            container.classList.remove('hidden');
+            
+            resizeGameCanvas();
+
+            currentPhaseIdx = 0;
+            enemiesDefeatedInRoom = 0;
+            totalEnemiesSpawnedInRoom = 0;
+            enemies = [];
+            particles = [];
+            slashEffects = [];
+            bossProjectiles = [];
+            hornetPhase4Triggered = false;
+            hornet.active = false;
+            hornet.state = 'none';
+            
+            player.health = 5;
+            player.maxHealth = 5; // Reseta o limite para 5 na nova partida
+            player.soul = 0;
+            player.x = canvas.width / 2 - player.width / 2;
+            player.y = canvas.height - 120;
+            player.vx = 0;
+            player.vy = 0;
+            player.isHealing = false;
+            player.isAttacking = false;
+
+            updateHUD();
+            checkTouchDevice();
+
+            loadPhase(0);
+
+            if (!gameActive) {
+                gameActive = true;
+                gameLoop();
+            }
+        }
+
+        function loadPhase(index) {
+            currentPhaseIdx = index;
+            const phase = phases[currentPhaseIdx];
+            
+            enemiesDefeatedInRoom = 0;
+            totalEnemiesSpawnedInRoom = 0;
+            enemies = [];
+            bossProjectiles = [];
+            phaseFrameCount = 0;
+            hornetBossTimer = 900; // Reinicia o timer da Hornet na luta final
+            
+            if (spawnIntervalId) clearInterval(spawnIntervalId);
+
+            const overlay = document.getElementById('infectionOverlay');
+            overlay.style.opacity = phase.infectionRate;
+
+            const bossHealthContainer = document.getElementById('bossHealthContainer');
+            const roomIndicators = document.getElementById('roomIndicators');
+            
+            if (phase.isBossPhase) {
+                boss.active = true;
+                boss.health = phase.bossHealth;
+                boss.maxHealth = phase.bossHealth;
+                boss.x = canvas.width / 2 - boss.width / 2;
+                boss.y = 80;
+                boss.baseY = 80;
+                boss.vx = 2;
+                boss.attackTimer = 0;
+                boss.damageCooldown = 0;
+                boss.state = 'floating';
+                boss.stateTimer = 300;
+                
+                bossHealthContainer.classList.remove('hidden');
+                roomIndicators.classList.add('hidden');
+            } else {
+                boss.active = false;
+                bossHealthContainer.classList.add('hidden');
+                roomIndicators.classList.remove('hidden');
+            }
+
+            const transScreen = document.getElementById('transitionScreen');
+            const transRoomNum = document.getElementById('transRoomNum');
+            const transRoomName = document.getElementById('transRoomName');
+
+            transRoomNum.textContent = `SALA ${phase.number}`;
+            transRoomName.textContent = phase.name;
+            transRoomName.style.color = phase.accent;
+
+            AudioFX.playPhase();
+
+            transScreen.classList.remove('pointer-events-none');
+            transScreen.classList.add('opacity-100');
+            
+            setTimeout(() => {
+                transScreen.classList.remove('opacity-100');
+                transScreen.classList.add('pointer-events-none');
+                
+                if (!phase.isBossPhase) {
+                    startSpawningEnemies();
+                }
+            }, 2500);
+
+            updateHUD();
+            showToast(`Entrando em: ${phase.name}`);
+        }
+
+        function startSpawningEnemies() {
+            const phase = phases[currentPhaseIdx];
+            
+            spawnIntervalId = setInterval(() => {
+                if (!gameActive) return;
+
+                if (totalEnemiesSpawnedInRoom < TARGET_ENEMIES_PER_ROOM) {
+                    spawnEnemy();
+                } else {
+                    clearInterval(spawnIntervalId);
+                }
+            }, phase.spawnRate);
+        }
+
+        function spawnEnemy() {
+            const phase = phases[currentPhaseIdx];
+            
+            const side = Math.random() < 0.5 ? 'left' : 'right';
+            let x = side === 'left' ? -30 : canvas.width + 30;
+            
+            let isFlyer = false;
+            let y = canvas.height - 110;
+            
+            if (phase.number >= 3 && Math.random() < 0.4) {
+                isFlyer = true;
+                y = canvas.height - 180 - Math.random() * 100;
+            }
+
+            let enemyType = "Moscardo";
+            let color = "#e25822"; 
+            let speed = (1.2 + Math.random() * 0.8) * phase.enemySpeedMultiplier;
+            let maxHealth = phase.enemyHealth;
+            let size = isFlyer ? 24 : 32;
+
+            if (phase.number === 1) {
+                enemyType = "Rastejador";
+                color = "#f43f5e";
+            } else if (phase.number === 2) {
+                enemyType = "Moscão";
+                color = "#22c55e";
+            } else if (phase.number === 3) {
+                enemyType = isFlyer ? "Vespa Mutante" : "Fungo Veloz";
+                color = isFlyer ? "#f59e0b" : "#10b981";
+            } else if (phase.number === 4) {
+                enemyType = isFlyer ? "Morcego Alado" : "Sentinela de Elite";
+                color = isFlyer ? "#06b6d4" : "#3b82f6";
+            } else {
+                enemyType = isFlyer ? "Tecelão Voador" : "Aranha da Sombra";
+                color = isFlyer ? "#ea580c" : "#64748b";
+            }
+
+            enemies.push({
+                x: x,
+                y: y,
+                width: size,
+                height: size,
+                vx: side === 'left' ? speed : -speed,
+                vy: 0,
+                color: color,
+                type: enemyType,
+                isFlyer: isFlyer,
+                health: maxHealth,
+                maxHealth: maxHealth,
+                damageCooldown: 0,
+                bobTimer: Math.random() * 100,
+                side: side
+            });
+
+            totalEnemiesSpawnedInRoom++;
+            updateHUD();
+            AudioFX.playSpawn();
+            
+            createPuff(x + size/2, y + size/2, '#ea580c', 10);
+        }
+
+        function createPuff(x, y, color, count = 5) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.random() * 4 - 2,
+                    vy: Math.random() * 4 - 2,
+                    size: Math.random() * 4 + 2,
+                    color: color,
+                    alpha: 1,
+                    decay: Math.random() * 0.05 + 0.02
+                });
+            }
+        }
+
+        function createSlash(x, y, dir) {
+            slashEffects.push({
+                x: x,
+                y: y,
+                dir: dir,
+                timer: 0,
+                maxTimer: 10
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('systemToast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            
+            clearTimeout(toast.timeoutId);
+            toast.timeoutId = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        function updateHUD() {
+            const phase = phases[currentPhaseIdx];
+            
+            if (phase.isBossPhase) {
+                const bossHealthPct = (boss.health / boss.maxHealth) * 100;
+                document.getElementById('bossHealthBar').style.width = `${Math.max(0, bossHealthPct)}%`;
+            } else {
+                document.getElementById('hudPhaseName').textContent = phase.name;
+                document.getElementById('hudPhaseName').style.color = phase.accent;
+                
+                const remaining = TARGET_ENEMIES_PER_ROOM - enemiesDefeatedInRoom;
+                document.getElementById('hudEnemyCount').textContent = Math.max(0, remaining);
+
+                const percent = (remaining / TARGET_ENEMIES_PER_ROOM) * 100;
+                document.getElementById('progressBar').style.width = `${percent}%`;
+                document.getElementById('progressBar').style.backgroundColor = phase.accent;
+            }
+
+            document.getElementById('soulFluid').style.height = `${player.soul}%`;
+
+            const masksContainer = document.getElementById('masksContainer');
+            masksContainer.innerHTML = '';
+            
+            for (let i = 1; i <= player.maxHealth; i++) {
+                const isBroken = i > player.health;
+                
+                const maskDiv = document.createElement('div');
+                maskDiv.className = `w-8 h-10 mask ${isBroken ? 'broken' : ''}`;
+                maskDiv.innerHTML = `
+                    <svg viewBox="0 0 40 50" fill="none" class="w-full h-full">
+                        <path d="M10 30 C10 12, 4 4, 2 8 C8 15, 12 25, 12 30" fill="#fff" stroke="#1e293b" stroke-width="2"/>
+                        <path d="M30 30 C30 12, 36 4, 38 8 C32 15, 28 25, 28 30" fill="#fff" stroke="#1e293b" stroke-width="2"/>
+                        <path d="M8 26 C8 14, 32 14, 32 26 C32 42, 20 48, 20 48 C20 48, 8 42, 8 26 Z" fill="#f8fafc" stroke="#1e293b" stroke-width="2.5"/>
+                        <ellipse cx="15" cy="28" rx="3.5" ry="5.5" fill="#0f172a" transform="rotate(-6, 15, 28)"/>
+                        <ellipse cx="25" cy="28" rx="3.5" ry="5.5" fill="#0f172a" transform="rotate(6, 25, 28)"/>
+                    </svg>
+                `;
+                masksContainer.appendChild(maskDiv);
+            }
+        }
+
+        function triggerAttack() {
+            if (player.attackCooldown > 0 || player.isHealing) return;
+
+            player.isAttacking = true;
+            player.attackTimer = 8; 
+            player.attackCooldown = 15; 
+
+            AudioFX.playAttack();
+
+            let attackRangeX = 55;
+            let attackX = player.facing === 'right' 
+                ? player.x + player.width 
+                : player.x - attackRangeX;
+            
+            let attackY = player.y + 10;
+            let attackWidth = attackRangeX;
+            let attackHeight = player.height - 15;
+
+            createSlash(
+                player.facing === 'right' ? player.x + player.width + 5 : player.x - 45,
+                player.y + player.height / 2,
+                player.facing
+            );
+
+            if (boss.active && boss.damageCooldown <= 0) {
+                if (
+                    attackX < boss.x + boss.width &&
+                    attackX + attackWidth > boss.x &&
+                    attackY < boss.y + boss.height &&
+                    attackY + attackHeight > boss.y
+                ) {
+                    boss.health--;
+                    boss.damageCooldown = 20;
+
+                    player.vy = -3;
+                    player.vx = player.facing === 'right' ? -3 : 3;
+
+                    player.soul = Math.min(player.maxSoul, player.soul + 20);
+                    updateHUD();
+
+                    createPuff(boss.x + boss.width / 2, boss.y + boss.height / 2, '#fbbf24', 20);
+                    AudioFX.playHit();
+
+                    if (boss.health <= 0) {
+                        boss.active = false;
+                        progressRoom();
+                    }
+                }
+            }
+
+            enemies.forEach(enemy => {
+                if (
+                    attackX < enemy.x + enemy.width &&
+                    attackX + attackWidth > enemy.x &&
+                    attackY < enemy.y + enemy.height &&
+                    attackY + attackHeight > enemy.y
+                ) {
+                    enemy.health--;
+                    
+                    if (player.facing === 'right') {
+                        player.vx = -4;
+                    } else {
+                        player.vx = 4;
+                    }
+
+                    player.soul = Math.min(player.maxSoul, player.soul + 15);
+                    updateHUD();
+
+                    createPuff(enemy.x + enemy.width/2, enemy.y + enemy.height/2, enemy.color, 12);
+                    AudioFX.playHit();
+
+                    enemy.damageCooldown = 10;
+                }
+            });
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            phaseFrameCount++;
+
+            // --- AÇÕES DO JOGADOR ---
+            const isHealKeyPressed = keys['l'] || keys['x'];
+            
+            if ((isHealKeyPressed || player.isHealing) && player.grounded && player.soul >= player.healCost && player.health < player.maxHealth) {
+                player.isHealing = true;
+                player.vx = 0; 
+                player.healTimer++;
+
+                const chargeBar = document.getElementById('healChargeBar');
+                const chargeProgress = document.getElementById('healChargeProgress');
+                chargeBar.classList.remove('opacity-0');
+                
+                let percent = (player.healTimer / 45) * 100;
+                chargeProgress.style.width = `${percent}%`;
+
+                if (Math.random() < 0.4) {
+                    particles.push({
+                        x: player.x + Math.random() * player.width,
+                        y: player.y + player.height,
+                        vx: Math.random() * 1 - 0.5,
+                        vy: -Math.random() * 2 - 1,
+                        size: Math.random() * 3 + 1,
+                        color: '#ffffff',
+                        alpha: 1,
+                        decay: 0.03
+                    });
+                }
+
+                if (player.healTimer >= 45) { 
+                    player.health = Math.min(player.maxHealth, player.health + 1);
+                    player.soul = Math.max(0, player.soul - player.healCost);
+                    player.isHealing = false;
+                    player.healTimer = 0;
+                    chargeBar.classList.add('opacity-0');
+                    updateHUD();
+                    AudioFX.playHeal();
+                    createPuff(player.x + player.width/2, player.y + player.height/2, '#ffffff', 20);
+                }
+            } else {
+                if (!isHealKeyPressed && !player.isHealing) {
+                    player.isHealing = false;
+                    document.getElementById('healChargeBar').classList.add('opacity-0');
+                }
+
+                if (keys['a'] || keys['arrowleft'] || touchLeft) {
+                    player.vx = -player.speed;
+                    player.facing = 'left';
+                } else if (keys['d'] || keys['arrowright'] || touchRight) {
+                    player.vx = player.speed;
+                    player.facing = 'right';
+                } else {
+                    player.vx *= 0.7;
+                }
+
+                const isJumpPressed = keys['w'] || keys['arrowup'] || keys[' '];
+                if (isJumpPressed && player.grounded) {
+                    player.vy = -player.jumpStrength;
+                    player.grounded = false;
+                    createPuff(player.x + player.width/2, player.y + player.height, '#e2e8f0', 6);
+                }
+
+                if (keys['j'] || keys['z']) {
+                    triggerAttack();
+                }
+            }
+
+            player.vy += 0.55; 
+
+            if (!player.grounded) {
+                player.vx *= 0.95;
+            }
+
+            player.x += player.vx;
+            player.y += player.vy;
+
+            if (player.attackCooldown > 0) player.attackCooldown--;
+            if (player.attackTimer > 0) {
+                player.attackTimer--;
+                if (player.attackTimer === 0) player.isAttacking = false;
+            }
+            if (player.isInvulnerable) {
+                player.invulnTimer--;
+                if (player.invulnTimer <= 0) player.isInvulnerable = false;
+            }
+
+            const groundY = canvas.height - 90; 
+            if (player.y + player.height >= groundY) {
+                player.y = groundY - player.height;
+                player.vy = 0;
+                player.grounded = true;
+            } else {
+                player.grounded = false;
+            }
+
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // --- APARIÇÃO DA HORNET: FASE 4 (Cidade das Lágrimas) ---
+            if (currentPhaseIdx === 3 && !hornetPhase4Triggered && phaseFrameCount > 150) {
+                hornet.active = true;
+                hornet.state = 'p4_enter';
+                hornet.x = canvas.width + 50;
+                hornet.y = groundY - hornet.height;
+                hornet.vx = -6;
+                hornet.vy = -8;
+                hornet.facing = 'left';
+                hornet.timer = 0;
+                hornetPhase4Triggered = true;
+            }
+
+            // --- APARIÇÃO DA HORNET: FASE 6 (Luta do Chefe - Radiância) ---
+            if (boss.active) {
+                hornetBossTimer--;
+                if (hornetBossTimer <= 0 && !hornet.active && boss.state !== 'pinned') {
+                    hornetBossTimer = 1200; // Recarrega para 20 segundos
+                    hornet.active = true;
+                    hornet.state = 'boss_strike';
+                    hornet.x = -50;
+                    hornet.y = groundY - hornet.height - 150;
+                    hornet.vx = 8;
+                    hornet.vy = -5;
+                    hornet.facing = 'right';
+                    hornet.timer = 0;
+                }
+            }
+
+            // --- MÁQUINA DE ESTADOS DA HORNET ---
+            if (hornet.active) {
+                if (hornet.speechTimer > 0) hornet.speechTimer--;
+
+                if (hornet.state === 'p4_enter') {
+                    hornet.x += hornet.vx;
+                    hornet.vy += 0.4;
+                    hornet.y += hornet.vy;
+                    if (hornet.y + hornet.height >= groundY) {
+                        hornet.y = groundY - hornet.height;
+                        hornet.vy = 0;
+                        hornet.vx = 0;
+                        hornet.state = 'p4_greet';
+                        hornet.timer = 180; // Fica por 3 segundos
+                        
+                        // Hornet SHAW!
+                        AudioFX.playHornetShaw();
+                        hornet.speech = "SHAW! Vejo que carrega o fardo. Tome isto!";
+                        hornet.speechTimer = 180;
+
+                        // Incremento de Vida Máxima (+1 Máscara) e Cura Completa
+                        player.maxHealth = 6;
+                        player.health = player.maxHealth;
+                        updateHUD();
+                        createPuff(player.x + player.width/2, player.y + player.height/2, '#ffffff', 25);
+                    }
+                } 
+                else if (hornet.state === 'p4_greet') {
+                    hornet.timer--;
+                    if (hornet.timer <= 0) {
+                        hornet.state = 'p4_exit';
+                        hornet.vx = 7;
+                        hornet.vy = -12;
+                        hornet.facing = 'right';
+                    }
+                } 
+                else if (hornet.state === 'p4_exit') {
+                    hornet.x += hornet.vx;
+                    hornet.vy += 0.4;
+                    hornet.y += hornet.vy;
+                    if (hornet.x > canvas.width + 100 || hornet.y < -100) {
+                        hornet.active = false;
+                    }
+                }
+                else if (hornet.state === 'boss_strike') {
+                    // Segue em direção ao centro da Radiância
+                    let targetX = boss.x + boss.width / 2;
+                    let targetY = boss.y + boss.height / 2;
+                    let dx = targetX - hornet.x;
+                    let dy = targetY - hornet.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist > 15) {
+                        hornet.x += (dx / dist) * 10;
+                        hornet.y += (dy / dist) * 10;
+                    } else {
+                        // Atingiu a Radiância!
+                        AudioFX.playHornetGitGud();
+                        hornet.speech = "GIT GUD! Bata nela agora!";
+                        hornet.speechTimer = 240;
+
+                        // Derruba e paralisa a Radiância
+                        boss.state = 'pinned';
+                        boss.stateTimer = 240; // 4 segundos imobilizada
+                        
+                        hornet.state = 'boss_holding';
+                        hornet.timer = 240;
+                    }
+                }
+                else if (hornet.state === 'boss_holding') {
+                    // Fica posicionada ao lado da Radiância caída
+                    hornet.x = boss.x - 40;
+                    hornet.y = boss.y + boss.height - hornet.height;
+                    hornet.facing = 'right';
+                    
+                    hornet.timer--;
+                    if (hornet.timer <= 0 || boss.state !== 'pinned') {
+                        hornet.state = 'boss_exit';
+                        hornet.vx = -7;
+                        hornet.vy = -12;
+                        hornet.facing = 'left';
+                    }
+                }
+                else if (hornet.state === 'boss_exit') {
+                    hornet.x += hornet.vx;
+                    hornet.vy += 0.4;
+                    hornet.y += hornet.vy;
+                    if (hornet.x < -100 || hornet.y < -100) {
+                        hornet.active = false;
+                    }
+                }
+            }
+
+            if (boss.active) {
+                if (boss.state === 'pinned') {
+                    // Força a Radiância para baixo perto do chão
+                    let targetBaseY = canvas.height - 210;
+                    boss.baseY += (targetBaseY - boss.baseY) * 0.1;
+                    boss.y = boss.baseY;
+                    boss.vx = 0; // Para de se mover
+
+                    boss.stateTimer--;
+                    if (boss.stateTimer <= 0) {
+                        boss.state = 'floating';
+                        boss.stateTimer = 300;
+                        boss.vx = 2;
+                    }
+                } else {
+                    boss.stateTimer--;
+                    if (boss.stateTimer <= 0) {
+                        if (boss.state === 'floating') {
+                            boss.state = 'descended';
+                            boss.stateTimer = 180; 
+                            showToast("A Radiância desceu! Ataque-a!");
+                        } else {
+                            boss.state = 'floating';
+                            boss.stateTimer = 300; 
+                            showToast("A Radiância ascendeu ao topo!");
+                        }
+                    }
+
+                    let targetBaseY = 100;
+                    if (boss.state === 'descended') {
+                        targetBaseY = canvas.height - 210; 
+                    } else {
+                        targetBaseY = 100;
+                    }
+
+                    boss.baseY += (targetBaseY - boss.baseY) * 0.05;
+
+                    boss.bobTimer += 0.04;
+                    boss.y = boss.baseY + Math.sin(boss.bobTimer) * 15;
+
+                    let currentVx = boss.state === 'descended' ? boss.vx * 0.5 : boss.vx;
+                    boss.x += currentVx;
+                    if (boss.x < 50 || boss.x > canvas.width - boss.width - 50) {
+                        boss.vx = -boss.vx;
+                    }
+
+                    if (boss.damageCooldown > 0) boss.damageCooldown--;
+
+                    boss.attackTimer++;
+                    let currentAttackInterval = boss.state === 'descended' ? 160 : 120;
+                    if (boss.attackTimer >= currentAttackInterval) {
+                        boss.attackTimer = 0;
+
+                        let angle = Math.atan2((player.y + player.height/2) - (boss.y + boss.height/2), (player.x + player.width/2) - (boss.x + boss.width/2));
+                        
+                        bossProjectiles.push({
+                            x: boss.x + boss.width / 2,
+                            y: boss.y + boss.height,
+                            vx: Math.cos(angle) * 4,
+                            vy: Math.sin(angle) * 4,
+                            size: 10,
+                            timer: 240 
+                        });
+                        AudioFX.playSpawn();
+                    }
+                }
+
+                // Define uma caixa de colisão reduzida (hurtbox) focada apenas no corpo central da Radiância.
+                // As asas que se estendem para fora não causam dano ao jogador.
+                let bossCoreX = boss.x + 35; // Deslocado para o centro do sprite de largura 100
+                let bossCoreY = boss.y + 25; // Deslocado verticalmente
+                let bossCoreW = 30;          // Apenas 30 pixels de largura (corpo)
+                let bossCoreH = 55;          // Apenas 55 pixels de altura
+
+                if (
+                    !player.isInvulnerable &&
+                    player.x < bossCoreX + bossCoreW &&
+                    player.x + player.width > bossCoreX &&
+                    player.y < bossCoreY + bossCoreH &&
+                    player.y + player.height > bossCoreY
+                ) {
+                    damagePlayer();
+                }
+            }
+
+            for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+                let proj = bossProjectiles[i];
+                proj.x += proj.vx;
+                proj.y += proj.vy;
+                proj.timer--;
+
+                if (Math.random() < 0.3) {
+                    particles.push({
+                        x: proj.x,
+                        y: proj.y,
+                        vx: Math.random() * 1 - 0.5,
+                        vy: Math.random() * 1 - 0.5,
+                        size: Math.random() * 3 + 1,
+                        color: '#fef08a',
+                        alpha: 0.8,
+                        decay: 0.04
+                    });
+                }
+
+                if (!player.isInvulnerable &&
+                    player.x < proj.x + proj.size &&
+                    player.x + player.width > proj.x - proj.size &&
+                    player.y < proj.y + proj.size &&
+                    player.y + player.height > proj.y - proj.size
+                ) {
+                    damagePlayer();
+                    bossProjectiles.splice(i, 1);
+                    continue;
+                }
+
+                if (proj.timer <= 0 || proj.y > canvas.height || proj.x < 0 || proj.x > canvas.width) {
+                    bossProjectiles.splice(i, 1);
+                }
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let enemy = enemies[i];
+                
+                if (enemy.damageCooldown > 0) enemy.damageCooldown--;
+
+                if (enemy.health <= 0) {
+                    enemiesDefeatedInRoom++;
+                    enemies.splice(i, 1);
+                    updateHUD();
+                    
+                    if (enemiesDefeatedInRoom >= TARGET_ENEMIES_PER_ROOM) {
+                        progressRoom();
+                    }
+                    continue;
+                }
+
+                if (enemy.isFlyer) {
+                    enemy.bobTimer += 0.05;
+                    enemy.y += Math.sin(enemy.bobTimer) * 0.8;
+                    
+                    let targetY = player.y + 10;
+                    if (enemy.y < targetY) enemy.y += 0.5;
+                    if (enemy.y > targetY) enemy.y -= 0.5;
+                }
+
+                enemy.x += enemy.vx;
+
+                if (enemy.x < -40 || enemy.x > canvas.width + 40) {
+                    enemy.vx = -enemy.vx;
+                }
+
+                if (
+                    !player.isInvulnerable &&
+                    player.x < enemy.x + enemy.width &&
+                    player.x + player.width > enemy.x &&
+                    player.y < enemy.y + enemy.height &&
+                    player.y + player.height > enemy.y
+                ) {
+                    damagePlayer();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            for (let i = slashEffects.length - 1; i >= 0; i--) {
+                let s = slashEffects[i];
+                s.timer++;
+                if (s.timer >= s.maxTimer) {
+                    slashEffects.splice(i, 1);
+                }
+            }
+        }
+
+        function damagePlayer() {
+            player.health--;
+            player.isInvulnerable = true;
+            player.invulnTimer = 60; 
+            
+            player.vy = -5;
+            player.vx = player.facing === 'right' ? -7 : 7;
+
+            AudioFX.playHurt();
+            updateHUD();
+
+            createPuff(player.x + player.width/2, player.y + player.height/2, '#020617', 15);
+
+            if (player.health <= 0) {
+                endGame(false);
+            }
+        }
+
+        function progressRoom() {
+            if (currentPhaseIdx < phases.length - 1) {
+                loadPhase(currentPhaseIdx + 1);
+            } else {
+                endGame(true);
+            }
+        }
+
+        function endGame(isVictory) {
+            gameActive = false;
+            boss.active = false;
+            if (spawnIntervalId) clearInterval(spawnIntervalId);
+
+            document.getElementById('hud').classList.add('opacity-0');
+            document.getElementById('gameContainer').classList.add('hidden');
+
+            const endScreen = document.getElementById('endScreen');
+            const endTitle = document.getElementById('endTitle');
+            const endSubtitle = document.getElementById('endSubtitle');
+            
+            const statPhase = document.getElementById('statPhase');
+            const statKills = document.getElementById('statKills');
+
+            statPhase.textContent = phases[currentPhaseIdx].name;
+            statKills.textContent = phases[currentPhaseIdx].isBossPhase 
+                ? (isVictory ? "Radiância dissipada!" : "Sucumbiu diante da Radiância")
+                : `${enemiesDefeatedInRoom} expurgados na sala`;
+
+            if (isVictory) {
+                endTitle.textContent = "O Coração Radiante";
+                endTitle.className = "text-3xl md:text-4xl text-amber-400 tracking-widest font-bold uppercase drop-shadow-[0_2px_15px_rgba(245,158,11,0.4)]";
+                endSubtitle.textContent = "Você dissipou o brilho que cegava as mentes de Hallownest. Com a ajuda de Hornet, o reino foi restaurado e seu nome gravado na eternidade!";
+                showToast("Hallownest está livre da Infecção!");
+            } else {
+                endTitle.textContent = "Alma Despedaçada";
+                endTitle.className = "text-3xl md:text-4xl text-rose-600 tracking-widest font-bold uppercase drop-shadow-[0_2px_10px_rgba(225,29,72,0.3)]";
+                endSubtitle.textContent = "Você sucumbiu à infecção implacável... Volte e recupere sua sombra.";
+            }
+
+            endScreen.classList.remove('hidden');
+        }
+
+        function backToMenu() {
+            document.getElementById('endScreen').classList.add('hidden');
+            document.getElementById('menuScreen').classList.remove('hidden');
+        }
+
+        function draw() {
+            if (!gameActive) return;
+
+            const phase = phases[currentPhaseIdx];
+
+            ctx.fillStyle = phase.skyColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGrad.addColorStop(0, 'rgba(0,0,0,0.4)');
+            bgGrad.addColorStop(1, 'rgba(0,0,0,0.85)');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = "rgba(15, 23, 42, 0.4)";
+            ctx.fillRect(canvas.width * 0.15, 50, 40, canvas.height);
+            ctx.fillRect(canvas.width * 0.8, 80, 50, canvas.height);
+
+            const groundY = canvas.height - 90;
+            ctx.fillStyle = phase.groundColor;
+            ctx.fillRect(0, groundY, canvas.width, 90);
+
+            ctx.fillStyle = phase.accent;
+            ctx.fillRect(0, groundY, canvas.width, 10);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            for (let i = 0; i < canvas.width; i += 80) {
+                ctx.beginPath();
+                ctx.moveTo(i, groundY + 10);
+                ctx.lineTo(i + 20, groundY + 30);
+                ctx.lineTo(i - 10, groundY + 40);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            bossProjectiles.forEach(proj => {
+                ctx.save();
+                ctx.fillStyle = '#fef08a';
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, proj.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            enemies.forEach(enemy => {
+                ctx.save();
+                
+                if (enemy.damageCooldown > 0 && Math.floor(Date.now() / 50) % 2 === 0) {
+                    ctx.fillStyle = "#ffffff";
+                } else {
+                    ctx.fillStyle = enemy.color;
+                }
+
+                ctx.beginPath();
+                ctx.arc(enemy.x + enemy.width/2, enemy.y + enemy.height/2, enemy.width/2, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (enemy.isFlyer) {
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+                    ctx.beginPath();
+                    ctx.ellipse(enemy.x, enemy.y + 5, 8, 14, Math.PI / 4, 0, Math.PI * 2);
+                    ctx.ellipse(enemy.x + enemy.width, enemy.y + 5, 8, 14, -Math.PI / 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(enemy.x + 5, enemy.y + enemy.height);
+                ctx.lineTo(enemy.x, enemy.y + enemy.height + 8);
+                ctx.moveTo(enemy.x + enemy.width - 5, enemy.y + enemy.height);
+                ctx.lineTo(enemy.x + enemy.width, enemy.y + enemy.height + 8);
+                ctx.stroke();
+
+                ctx.fillStyle = "#f97316";
+                ctx.shadowColor = "#f97316";
+                ctx.shadowBlur = 8;
+                
+                ctx.beginPath();
+                ctx.arc(enemy.x + (enemy.vx > 0 ? enemy.width - 8 : 8), enemy.y + 12, 5, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.restore();
+            });
+
+            // --- DESENHAR O CHEFE (RADIÂNCIA) ---
+            if (boss.active) {
+                ctx.save();
+                
+                if (boss.damageCooldown > 0 && Math.floor(Date.now() / 50) % 2 === 0) {
+                    ctx.fillStyle = "#ffffff";
+                } else {
+                    ctx.fillStyle = "#fef08a";
+                }
+
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 20;
+
+                ctx.fillStyle = "rgba(251, 191, 36, 0.8)";
+                
+                // Asa Esquerda
+                ctx.beginPath();
+                ctx.moveTo(boss.x + boss.width / 2, boss.y + boss.height / 2);
+                ctx.quadraticCurveTo(boss.x - 40, boss.y - 20, boss.x - 60, boss.y + 10);
+                ctx.quadraticCurveTo(boss.x - 20, boss.y + 60, boss.x + boss.width / 2, boss.y + boss.height / 2);
+                ctx.closePath();
+                ctx.fill();
+
+                // Asa Direita
+                ctx.beginPath();
+                ctx.moveTo(boss.x + boss.width / 2, boss.y + boss.height / 2);
+                ctx.quadraticCurveTo(boss.x + boss.width + 40, boss.y - 20, boss.x + boss.width + 60, boss.y + 10);
+                ctx.quadraticCurveTo(boss.x + boss.width + 20, boss.y + 60, boss.x + boss.width / 2, boss.y + boss.height / 2);
+                ctx.closePath();
+                ctx.fill();
+
+                // Desenhar Teias de Seda Amarrando se estiver "pinned"
+                if (boss.state === 'pinned') {
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+                    ctx.lineWidth = 3;
+                    ctx.shadowColor = "#ffffff";
+                    ctx.shadowBlur = 10;
+                    
+                    // Teias prendendo no chão
+                    ctx.beginPath();
+                    ctx.moveTo(boss.x + 20, boss.y + 30);
+                    ctx.lineTo(boss.x - 100, groundY);
+                    ctx.moveTo(boss.x + boss.width - 20, boss.y + 30);
+                    ctx.lineTo(boss.x + boss.width + 100, groundY);
+                    ctx.moveTo(boss.x + boss.width / 2, boss.y + 50);
+                    ctx.lineTo(boss.x + boss.width / 2, groundY);
+                    ctx.stroke();
+                }
+
+                // Corpo
+                ctx.fillStyle = "#f8fafc";
+                ctx.beginPath();
+                ctx.arc(boss.x + boss.width / 2, boss.y + boss.height / 2, 25, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Coroa/Chifres
+                ctx.strokeStyle = "#f8fafc";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(boss.x + boss.width / 2 - 10, boss.y + boss.height / 2 - 20);
+                ctx.lineTo(boss.x + boss.width / 2 - 20, boss.y + boss.height / 2 - 45);
+                ctx.moveTo(boss.x + boss.width / 2 + 10, boss.y + boss.height / 2 - 20);
+                ctx.lineTo(boss.x + boss.width / 2 + 20, boss.y + boss.height / 2 - 45);
+                ctx.stroke();
+
+                // Olhos
+                ctx.fillStyle = "#fbbf24";
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.ellipse(boss.x + boss.width / 2 - 8, boss.y + boss.height / 2 - 5, 4, 7, -0.1, 0, Math.PI * 2);
+                ctx.ellipse(boss.x + boss.width / 2 + 8, boss.y + boss.height / 2 - 5, 4, 7, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // --- DESENHAR HORNET ---
+            if (hornet.active) {
+                ctx.save();
+                
+                // Capa/Vestido vermelho carmim da Hornet
+                ctx.fillStyle = "#991b1b";
+                ctx.beginPath();
+                ctx.moveTo(hornet.x + hornet.width / 2, hornet.y + 10);
+                ctx.lineTo(hornet.x, hornet.y + hornet.height);
+                ctx.lineTo(hornet.x + hornet.width, hornet.y + hornet.height);
+                ctx.closePath();
+                ctx.fill();
+
+                // Pernas pretas esguias
+                ctx.fillStyle = "#0f172a";
+                ctx.fillRect(hornet.x + 8, hornet.y + hornet.height, 3, 8);
+                ctx.fillRect(hornet.x + hornet.width - 11, hornet.y + hornet.height, 3, 8);
+
+                // Máscara branca esguia
+                ctx.fillStyle = "#f1f5f9";
+                ctx.strokeStyle = "#0f172a";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(hornet.x + hornet.width / 2, hornet.y + 12, 10, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Chifres curvos esguios
+                ctx.beginPath();
+                ctx.moveTo(hornet.x + hornet.width / 2 - 5, hornet.y + 2);
+                ctx.quadraticCurveTo(hornet.x + hornet.width / 2 - 12, hornet.y - 12, hornet.x + hornet.width / 2 - 14, hornet.y - 20);
+                ctx.quadraticCurveTo(hornet.x + hornet.width / 2 - 4, hornet.y - 8, hornet.x + hornet.width / 2, hornet.y + 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(hornet.x + hornet.width / 2 + 5, hornet.y + 2);
+                ctx.quadraticCurveTo(hornet.x + hornet.width / 2 + 12, hornet.y - 12, hornet.x + hornet.width / 2 + 14, hornet.y - 20);
+                ctx.quadraticCurveTo(hornet.x + hornet.width / 2 + 4, hornet.y - 8, hornet.x + hornet.width / 2, hornet.y + 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Olhos pretos esguios
+                ctx.fillStyle = "#090d16";
+                ctx.beginPath();
+                ctx.ellipse(hornet.x + hornet.width / 2 - 4, hornet.y + 14, 2.5, 4, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(hornet.x + hornet.width / 2 + 4, hornet.y + 14, 2.5, 4, 0.1, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ferrão/Needle elegante diagonal nas costas
+                ctx.save();
+                ctx.translate(hornet.x + hornet.width / 2, hornet.y + 25);
+                ctx.rotate(hornet.facing === 'right' ? Math.PI / 4 : -Math.PI / 4);
+                ctx.fillStyle = "#cbd5e1";
+                ctx.fillRect(-2, -26, 4, 26);
+                ctx.beginPath();
+                ctx.moveTo(-5, -26);
+                ctx.lineTo(0, -32);
+                ctx.lineTo(5, -26);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                // Balão de diálogo da Hornet
+                if (hornet.speechTimer > 0 && hornet.speech) {
+                    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+                    ctx.strokeStyle = "#38bdf8";
+                    ctx.lineWidth = 1.5;
+                    ctx.font = "11px 'Cinzel', sans-serif";
+                    
+                    let textWidth = ctx.measureText(hornet.speech).width;
+                    let bubbleW = textWidth + 20;
+                    let bubbleH = 24;
+                    let bubbleX = hornet.x + hornet.width / 2 - bubbleW / 2;
+                    let bubbleY = hornet.y - 45;
+
+                    ctx.beginPath();
+                    ctx.roundRect(bubbleX, bubbleY, bubbleW, bubbleH, 6);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.textAlign = "center";
+                    ctx.fillText(hornet.speech, hornet.x + hornet.width / 2, bubbleY + 16);
+                }
+
+                ctx.restore();
+            }
+
+            // --- DESENHAR O JOGADOR (KNIGHT) ---
+            ctx.save();
+            
+            if (player.isInvulnerable && Math.floor(Date.now() / 80) % 2 === 0) {
+                ctx.globalAlpha = 0.3;
+            }
+
+            ctx.fillStyle = "#1e293b";
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y + 24);
+            ctx.lineTo(player.x - 5, player.y + player.height - 2);
+            ctx.lineTo(player.x + player.width + 5, player.y + player.height - 2);
+            ctx.lineTo(player.x + player.width, player.y + 24);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(player.x + 8, player.y + player.height - 4, 4, 6);
+            ctx.fillRect(player.x + player.width - 12, player.y + player.height - 4, 4, 6);
+
+            ctx.fillStyle = "#f8fafc";
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(player.x + player.width/2, player.y + 18, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#f8fafc";
+            ctx.lineWidth = 1.5;
+            
+            ctx.beginPath();
+            ctx.moveTo(player.x + 6, player.y + 6);
+            ctx.quadraticCurveTo(player.x + 2, player.y - 12, player.x - 4, player.y - 14);
+            ctx.quadraticCurveTo(player.x + 10, player.y - 4, player.x + 14, player.y + 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(player.x + player.width - 6, player.y + 6);
+            ctx.quadraticCurveTo(player.x + player.width - 2, player.y - 12, player.x + player.width + 4, player.y - 14);
+            ctx.quadraticCurveTo(player.x + player.width - 10, player.y - 4, player.x + player.width - 14, player.y + 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#090d16";
+            
+            ctx.beginPath();
+            ctx.ellipse(player.x + 11, player.y + 20, 3, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.ellipse(player.x + 21, player.y + 20, 3, 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (!player.isAttacking) {
+                ctx.save();
+                ctx.translate(player.x + player.width / 2, player.y + 30);
+                ctx.rotate(player.facing === 'right' ? -Math.PI / 6 : Math.PI / 6);
+                
+                ctx.fillStyle = "#94a3b8";
+                ctx.fillRect(-2, -18, 4, 18);
+                ctx.beginPath();
+                ctx.moveTo(-4, -18);
+                ctx.lineTo(0, -24);
+                ctx.lineTo(4, -18);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            }
+
+            ctx.restore();
+
+            slashEffects.forEach(slash => {
+                ctx.save();
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+                ctx.shadowColor = "#e0f2fe";
+                ctx.shadowBlur = 12;
+                ctx.lineWidth = 4;
+                
+                ctx.beginPath();
+                if (slash.dir === 'right') {
+                    ctx.arc(slash.x, slash.y, 35, -Math.PI/3, Math.PI/3);
+                } else {
+                    ctx.arc(slash.x, slash.y, 35, 2*Math.PI/3, 4*Math.PI/3);
+                }
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function gameLoop() {
+            update();
+            draw();
+            if (gameActive) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    </script>
+</body>
+</html>
